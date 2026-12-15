@@ -1,0 +1,17 @@
+services:
+  db:
+    image: postgres:16
+    environment: { POSTGRES_USER: diskwise, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", POSTGRES_DB: diskwise }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U diskwise"], interval: 5s, retries: 10 }
+  backend:
+    build: { context: ., dockerfile: Dockerfile.backend }
+    env_file: .env
+    depends_on: { db: { condition: service_healthy } }
+    volumes: [storage:/data/storage]
+    healthcheck: { test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/health')"], interval: 15s, retries: 5 }
+  frontend:
+    build: ./frontend
+    depends_on: [backend]
+    ports: ["8080:80"]
+volumes: { pgdata: {}, storage: {} }

@@ -1,0 +1,2 @@
+# Extra packages for the desktop window. The app still works without them (it then opens your browser).
+pywebview>=5.0

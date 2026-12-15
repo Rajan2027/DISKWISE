@@ -1,0 +1,15 @@
+__pycache__/
+.pytest_cache/
+node_modules/
+dist/
+*.db
+storage/
+.env
+*.pt
+.pytest_cache/
+*.py[cod]
+
+.venv/
+.ruff_cache/
+*.bak
+*.patch

@@ -1,0 +1,95 @@
+/* DiskWise design tokens — see /DESIGN_SYSTEM.md.
+   Colour tokens are space-separated RGB channels so Tailwind opacity
+   utilities (bg-ok/15) and plain CSS (rgb(var(--ok) / .2)) both work. */
+
+:root,
+.workspace-shell {
+  /* Colour — dark (default) */
+  --bg: 14 17 21;
+  --surface: 21 25 31;
+  --raised: 28 33 40;
+  --line: 44 51 60;
+  --line-strong: 70 80 93;
+  --fg: 230 233 237;
+  --fg-2: 175 183 193;
+  --mute: 146 156 168;
+  --accent: 214 168 79;
+  --accent-ink: 14 17 21;
+  --ok: 76 183 130;
+  --warn: 224 138 60;
+  --bad: 240 118 112;
+  --info: 90 160 214;
+  --focus: 214 168 79;
+  --overlay: 5 7 10 / 0.66;
+  color-scheme: dark;
+}
+
+.workspace-shell.theme-light {
+  --bg: 246 244 239;
+  --surface: 255 255 255;
+  --raised: 240 237 230;
+  --line: 216 211 199;
+  --line-strong: 170 163 148;
+  --fg: 28 31 36;
+  --fg-2: 66 73 82;
+  --mute: 92 99 109;
+  --accent: 125 81 6;
+  --accent-ink: 246 244 239;
+  --ok: 18 106 64;
+  --warn: 142 70 6;
+  --bad: 165 32 32;
+  --info: 30 100 160;
+  --focus: 125 81 6;
+  --overlay: 28 31 36 / 0.45;
+  color-scheme: light;
+}
+
+.workspace-shell {
+  /* Typography: two families only */
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* Type scale (rem; root = 16px). Body never below 1rem. */
+  --text-xs: 0.75rem;    /* 12 — labels, table headers */
+  --text-sm: 0.875rem;   /* 14 — secondary, dense tables */
+  --text-base: 1rem;     /* 16 — body */
+  --text-lg: 1.125rem;   /* 18 — section headings */
+  --text-xl: 1.375rem;   /* 22 — page headings */
+  --text-2xl: 1.75rem;   /* 28 — large figures */
+  --leading-tight: 1.25;
+  --leading-normal: 1.55;
+
+  /* Spacing (4px base) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --gutter: clamp(1rem, 2.5vw, 2rem);    /* page margin */
+  --section-gap: var(--space-6);
+
+  /* Shape: small radii, graded by component role */
+  --radius-control: 3px;   /* buttons, inputs, badges */
+  --radius-panel: 4px;     /* panels, tables */
+  --radius-overlay: 6px;   /* menus, dialogs */
+  --border: 1px;
+
+  /* Elevation: only two levels carry a shadow */
+  --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.35);
+
+  /* Layout */
+  --sidebar-w: 15rem;
+  --sidebar-w-collapsed: 4.25rem;
+  --topbar-h: 3.5rem;
+  --content-max: 90rem;
+
+  /* Motion: one duration family */
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --touch: 2.75rem;        /* 44px minimum target */
+}
+
+.workspace-shell.theme-light { --shadow-overlay: 0 8px 24px rgb(28 31 36 / 0.16); }

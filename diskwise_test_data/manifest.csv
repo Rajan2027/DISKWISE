@@ -1,0 +1,113 @@
+folder,file,planet_group,morphology_class,inclination_deg,position_angle_deg,noise_rel,shape,expected_upload,notes
+01_training_dataset,planet0_15926_1250.fits,planet0,smooth,30.5,179.6,0.01,192x192,stored,
+01_training_dataset,planet0_44350_1250.fits,planet0,smooth,57.0,7.4,0.014,192x192,stored,
+01_training_dataset,planet0_60856_1250.fits,planet0,smooth,43.7,113.2,0.022,192x192,stored,
+01_training_dataset,planet0_33410_1250.fits,planet0,smooth,47.9,107.0,0.023,192x192,stored,
+01_training_dataset,planet1_94451_1250.fits,planet1,smooth,10.4,50.3,0.024,192x192,stored,
+01_training_dataset,planet1_71020_1250.fits,planet1,smooth,1.6,39.7,0.03,192x192,stored,
+01_training_dataset,planet1_52367_1250.fits,planet1,smooth,6.7,122.3,0.028,192x192,stored,
+01_training_dataset,planet1_63196_1250.fits,planet1,smooth,36.4,49.6,0.026,192x192,stored,
+01_training_dataset,planet2_29312_1250.fits,planet2,smooth,12.4,88.9,0.017,192x192,stored,
+01_training_dataset,planet2_79297_1250.fits,planet2,smooth,38.2,169.5,0.012,192x192,stored,
+01_training_dataset,planet2_08661_1250.fits,planet2,smooth,2.8,4.7,0.012,192x192,stored,
+01_training_dataset,planet2_66247_1250.fits,planet2,smooth,17.8,57.4,0.01,192x192,stored,
+01_training_dataset,planet3_91196_1250.fits,planet3,single_gap,16.8,27.8,0.029,192x192,stored,
+01_training_dataset,planet3_91631_1250.fits,planet3,single_gap,47.2,40.3,0.03,192x192,stored,
+01_training_dataset,planet3_64160_1250.fits,planet3,single_gap,54.8,43.8,0.015,192x192,stored,
+01_training_dataset,planet3_21363_1250.fits,planet3,single_gap,28.6,59.3,0.017,192x192,stored,
+01_training_dataset,planet4_12252_1250.fits,planet4,single_gap,11.3,15.7,0.011,192x192,stored,
+01_training_dataset,planet4_83507_1250.fits,planet4,single_gap,3.8,58.0,0.014,192x192,stored,
+01_training_dataset,planet4_09116_1250.fits,planet4,single_gap,62.2,154.3,0.022,192x192,stored,
+01_training_dataset,planet4_40676_1250.fits,planet4,single_gap,64.5,152.1,0.026,192x192,stored,
+01_training_dataset,planet5_32948_1250.fits,planet5,single_gap,37.0,175.7,0.016,192x192,stored,
+01_training_dataset,planet5_90144_1250.fits,planet5,single_gap,53.8,46.4,0.014,192x192,stored,
+01_training_dataset,planet5_66904_1250.fits,planet5,single_gap,22.9,134.8,0.016,192x192,stored,
+01_training_dataset,planet5_44358_1250.fits,planet5,single_gap,48.8,82.6,0.025,192x192,stored,
+01_training_dataset,planet6_44679_1250.fits,planet6,multi_ring,50.8,76.7,0.018,192x192,stored,
+01_training_dataset,planet6_14861_1250.fits,planet6,multi_ring,13.4,34.4,0.019,192x192,stored,
+01_training_dataset,planet6_06006_1250.fits,planet6,multi_ring,4.2,123.1,0.028,192x192,stored,
+01_training_dataset,planet6_78418_1250.fits,planet6,multi_ring,10.1,152.1,0.011,192x192,stored,
+01_training_dataset,planet7_70045_1250.fits,planet7,multi_ring,16.9,115.2,0.027,192x192,stored,
+01_training_dataset,planet7_78627_1250.fits,planet7,multi_ring,12.8,41.4,0.023,192x192,stored,
+01_training_dataset,planet7_46741_1250.fits,planet7,multi_ring,57.1,139.1,0.025,192x192,stored,
+01_training_dataset,planet7_95233_1250.fits,planet7,multi_ring,25.9,105.6,0.011,192x192,stored,
+01_training_dataset,planet8_48628_1250.fits,planet8,multi_ring,61.3,66.8,0.029,192x192,stored,
+01_training_dataset,planet8_75102_1250.fits,planet8,multi_ring,16.2,86.0,0.012,192x192,stored,
+01_training_dataset,planet8_42358_1250.fits,planet8,multi_ring,19.7,156.3,0.022,192x192,stored,
+01_training_dataset,planet8_17747_1250.fits,planet8,multi_ring,31.5,93.1,0.026,192x192,stored,
+01_training_dataset,planet9_81482_1250.fits,planet9,spiral,38.3,24.7,0.023,192x192,stored,
+01_training_dataset,planet9_87444_1250.fits,planet9,spiral,43.5,19.2,0.012,192x192,stored,
+01_training_dataset,planet9_06088_1250.fits,planet9,spiral,13.5,9.4,0.015,192x192,stored,
+01_training_dataset,planet9_15479_1250.fits,planet9,spiral,7.7,86.5,0.028,192x192,stored,
+01_training_dataset,planet10_69959_1250.fits,planet10,spiral,1.0,173.4,0.024,192x192,stored,
+01_training_dataset,planet10_95001_1250.fits,planet10,spiral,64.1,134.4,0.018,192x192,stored,
+01_training_dataset,planet10_47071_1250.fits,planet10,spiral,56.8,7.7,0.01,192x192,stored,
+01_training_dataset,planet10_32648_1250.fits,planet10,spiral,17.9,147.2,0.027,192x192,stored,
+01_training_dataset,planet11_86473_1250.fits,planet11,spiral,10.5,164.1,0.02,192x192,stored,
+01_training_dataset,planet11_14553_1250.fits,planet11,spiral,51.4,61.5,0.012,192x192,stored,
+01_training_dataset,planet11_48988_1250.fits,planet11,spiral,33.7,165.7,0.02,192x192,stored,
+01_training_dataset,planet11_46415_1250.fits,planet11,spiral,48.6,171.9,0.024,192x192,stored,
+01_training_dataset,planet12_31637_1250.fits,planet12,cavity,25.4,10.6,0.016,192x192,stored,
+01_training_dataset,planet12_79023_1250.fits,planet12,cavity,3.1,41.8,0.022,192x192,stored,
+01_training_dataset,planet12_46079_1250.fits,planet12,cavity,40.4,13.4,0.017,192x192,stored,
+01_training_dataset,planet12_47574_1250.fits,planet12,cavity,33.9,168.9,0.022,192x192,stored,
+01_training_dataset,planet13_63313_1250.fits,planet13,cavity,57.2,9.1,0.026,192x192,stored,
+01_training_dataset,planet13_69347_1250.fits,planet13,cavity,56.2,165.1,0.026,192x192,stored,
+01_training_dataset,planet13_24798_1250.fits,planet13,cavity,2.6,109.0,0.016,192x192,stored,
+01_training_dataset,planet13_85733_1250.fits,planet13,cavity,32.5,147.0,0.015,192x192,stored,
+01_training_dataset,planet14_12375_1250.fits,planet14,cavity,63.1,125.9,0.018,192x192,stored,
+01_training_dataset,planet14_89815_1250.fits,planet14,cavity,24.3,61.1,0.026,192x192,stored,
+01_training_dataset,planet14_44165_1250.fits,planet14,cavity,63.5,148.9,0.027,192x192,stored,
+01_training_dataset,planet14_66177_1250.fits,planet14,cavity,56.1,102.3,0.012,192x192,stored,
+02_heldout_dataset,planet100_41487_1250.fits,planet100,smooth,46.3,59.3,0.026,192x192,stored,
+02_heldout_dataset,planet100_62413_1250.fits,planet100,smooth,6.8,179.0,0.025,192x192,stored,
+02_heldout_dataset,planet100_12113_1250.fits,planet100,smooth,22.6,89.9,0.026,192x192,stored,
+02_heldout_dataset,planet100_94216_1250.fits,planet100,smooth,64.1,125.4,0.014,192x192,stored,
+02_heldout_dataset,planet101_12074_1250.fits,planet101,single_gap,48.7,37.6,0.024,192x192,stored,
+02_heldout_dataset,planet101_90734_1250.fits,planet101,single_gap,22.4,111.4,0.022,192x192,stored,
+02_heldout_dataset,planet101_43690_1250.fits,planet101,single_gap,64.6,177.0,0.028,192x192,stored,
+02_heldout_dataset,planet101_72240_1250.fits,planet101,single_gap,2.9,157.7,0.01,192x192,stored,
+02_heldout_dataset,planet102_15598_1250.fits,planet102,multi_ring,5.3,41.0,0.029,192x192,stored,
+02_heldout_dataset,planet102_29075_1250.fits,planet102,multi_ring,63.5,106.5,0.018,192x192,stored,
+02_heldout_dataset,planet102_80299_1250.fits,planet102,multi_ring,47.9,130.6,0.011,192x192,stored,
+02_heldout_dataset,planet102_37142_1250.fits,planet102,multi_ring,26.8,116.5,0.028,192x192,stored,
+02_heldout_dataset,planet103_45822_1250.fits,planet103,spiral,29.6,40.6,0.027,192x192,stored,
+02_heldout_dataset,planet103_70202_1250.fits,planet103,spiral,11.0,126.5,0.016,192x192,stored,
+02_heldout_dataset,planet103_09762_1250.fits,planet103,spiral,54.6,60.3,0.029,192x192,stored,
+02_heldout_dataset,planet103_58801_1250.fits,planet103,spiral,3.9,150.8,0.017,192x192,stored,
+02_heldout_dataset,planet104_38604_1250.fits,planet104,cavity,54.5,113.0,0.023,192x192,stored,
+02_heldout_dataset,planet104_12855_1250.fits,planet104,cavity,28.4,175.5,0.02,192x192,stored,
+02_heldout_dataset,planet104_99153_1250.fits,planet104,cavity,18.8,54.3,0.011,192x192,stored,
+02_heldout_dataset,planet104_51129_1250.fits,planet104,cavity,45.2,109.8,0.023,192x192,stored,
+02_heldout_dataset,planet105_31775_1250.fits,planet105,multi_ring,38.3,171.6,0.022,192x192,stored,
+02_heldout_dataset,planet105_12987_1250.fits,planet105,multi_ring,23.5,128.4,0.016,192x192,stored,
+02_heldout_dataset,planet105_79481_1250.fits,planet105,multi_ring,28.9,138.2,0.024,192x192,stored,
+02_heldout_dataset,planet105_45535_1250.fits,planet105,multi_ring,42.3,165.5,0.03,192x192,stored,
+03_leakage_check_copy,copy_of_planet0_15926_1250.fits,,(same as source),,,,192x192,stored,identical bytes to planet0_15926_1250.fits
+03_leakage_check_copy,copy_of_planet1_94451_1250.fits,,(same as source),,,,192x192,stored,identical bytes to planet1_94451_1250.fits
+03_leakage_check_copy,copy_of_planet2_29312_1250.fits,,(same as source),,,,192x192,stored,identical bytes to planet2_29312_1250.fits
+03_leakage_check_copy,copy_of_planet3_91196_1250.fits,,(same as source),,,,192x192,stored,identical bytes to planet3_91196_1250.fits
+03_leakage_check_copy,copy_of_planet4_12252_1250.fits,,(same as source),,,,192x192,stored,identical bytes to planet4_12252_1250.fits
+03_leakage_check_copy,copy_of_planet5_32948_1250.fits,,(same as source),,,,192x192,stored,identical bytes to planet5_32948_1250.fits
+03_leakage_check_copy,copy_of_planet6_44679_1250.fits,,(same as source),,,,192x192,stored,identical bytes to planet6_44679_1250.fits
+03_leakage_check_copy,copy_of_planet7_70045_1250.fits,,(same as source),,,,192x192,stored,identical bytes to planet7_70045_1250.fits
+04_new_observations_for_inference,new_smooth_01.fits,,smooth,33.1,93.2,0.025,192x192,stored,inference input
+04_new_observations_for_inference,new_gap_02.fits,,single_gap,14.9,47.0,0.02,192x192,stored,inference input
+04_new_observations_for_inference,new_rings_03.fits,,multi_ring,49.4,156.5,0.01,192x192,stored,inference input
+04_new_observations_for_inference,new_spiral_04.fits,,spiral,35.1,84.7,0.027,192x192,stored,inference input
+04_new_observations_for_inference,new_cavity_05.fits,,cavity,49.3,126.8,0.016,192x192,stored,inference input
+04_new_observations_for_inference,new_alma_layout_06.fits,,cavity,7.6,18.1,0.024,4x1x1x600x600,stored,"warning: multi-plane data, using plane 0"
+04_new_observations_for_inference,new_with_nan_07.fits,,single_gap,38.5,80.1,0.021,192x192,stored,warning: part of the pixels are NaN
+04_new_observations_for_inference,new_zero_flux_08.fits,,(blank),,,,192x192,stored,all zeros: flux-fraction measurements are undefined and show as a dash
+05_upload_validation_cases,ok_complete_metadata.fits,,,,,,192x192,stored,no warnings expected
+05_upload_validation_cases,ok_missing_metadata.fits,,,,,,192x192,stored,"warnings: missing units, pixel scale, wavelength and beam"
+05_upload_validation_cases,ok_multiplane_cube.fits,,,,,,3x192x192,stored,warning: multi-plane data; use 'FITS plane' 1 when preprocessing to get the ring disk
+05_upload_validation_cases,ok_original_alma_layout.fits,,,,,,4x1x1x600x600,stored,"the notebook's 4x1x1x600x600 layout; warning: multi-plane data, using plane 0"
+05_upload_validation_cases,ok_with_nan_pixels.fits,,,,,,192x192,stored,warning: about 16% of pixels are NaN
+05_upload_validation_cases,ok_complete_metadata_duplicate.fits,,,,,,192x192,duplicate,"identical bytes to ok_complete_metadata.fits; reported as duplicate, not stored twice"
+05_upload_validation_cases,reject_not_a_fits_file.fits,,,,,,text,rejected,"content is validated, not the extension"
+05_upload_validation_cases,reject_empty.fits,,,,,,0 bytes,rejected,Empty file
+05_upload_validation_cases,reject_too_small.fits,,,,,,8x8,rejected,Image too small (minimum 16 pixels per side)
+05_upload_validation_cases,reject_all_nan.fits,,,,,,192x192,rejected,Image contains no finite pixels
+05_upload_validation_cases,reject_4d_unsupported.fits,,,,,,2x2x32x32,rejected,Unsupported data shape after squeeze
+05_upload_validation_cases,reject_wrong_extension.txt,,,,,,text,rejected,Unsupported extension (the browser also filters this one before upload)

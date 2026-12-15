@@ -1,0 +1,56 @@
+/* Sign-in and sign-up. Same tokens as the workspace; no imagery. See /DESIGN_SYSTEM.md. */
+.workspace-shell.auth-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 34rem); min-height: 100vh; }
+
+.auth-aside {
+  display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-6);
+  padding: var(--space-6) clamp(var(--space-5), 5vw, var(--space-7));
+  background: rgb(var(--surface)); border-right: var(--border) solid rgb(var(--line));
+}
+.auth-brand { display: inline-flex; align-items: center; gap: var(--space-3); width: fit-content; color: rgb(var(--fg)); font-size: var(--text-lg); font-weight: 600; text-decoration: none; }
+.auth-brand svg { width: 2rem; height: 2rem; color: rgb(var(--accent)); }
+.auth-aside-body { max-width: 34rem; }
+.auth-tagline { margin: 0 0 var(--space-4); font-size: var(--text-2xl); font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; color: rgb(var(--fg)); }
+.auth-aside p { color: rgb(var(--fg-2)); max-width: 60ch; }
+.auth-steps { list-style: none; margin: var(--space-5) 0; padding: 0; display: grid; gap: var(--space-2); }
+.auth-steps li { display: flex; gap: var(--space-3); align-items: baseline; font-size: var(--text-sm); color: rgb(var(--fg-2)); }
+.auth-steps li > span:first-child { width: 1.25rem; text-align: right; font-family: var(--font-mono); color: rgb(var(--mute)); }
+.auth-aside .auth-note { padding-left: var(--space-3); border-left: 2px solid rgb(var(--line-strong)); font-size: var(--text-sm); color: rgb(var(--mute)); }
+.auth-back { width: fit-content; min-height: var(--touch); display: inline-flex; align-items: center; font-size: var(--text-sm); color: rgb(var(--fg-2)); }
+.auth-back:hover { color: rgb(var(--fg)); }
+
+.auth-main { display: flex; align-items: center; justify-content: center; padding: var(--space-6) var(--gutter); }
+.auth-card { width: 100%; max-width: 26rem; }
+.auth-card h1 { margin: 0; font-size: var(--text-xl); font-weight: 600; line-height: var(--leading-tight); color: rgb(var(--fg)); }
+.auth-lead { margin: var(--space-2) 0 var(--space-5); font-size: var(--text-sm); color: rgb(var(--fg-2)); max-width: none; }
+.auth-form { display: grid; gap: var(--space-4); }
+.auth-label { display: block; margin-bottom: var(--space-1); font-size: var(--text-sm); font-weight: 500; color: rgb(var(--fg-2)); }
+.auth-input {
+  width: 100%; min-height: var(--touch); padding: 0.5rem 0.75rem;
+  background: rgb(var(--bg)); color: rgb(var(--fg)); border: var(--border) solid rgb(var(--line-strong)); border-radius: var(--radius-control);
+  font: inherit; font-size: var(--text-base);
+}
+.auth-input:focus { border-color: rgb(var(--focus)); }
+.auth-input[aria-invalid="true"] { border-color: rgb(var(--bad)); }
+.auth-field-row { position: relative; }
+.auth-field-row .auth-input { padding-right: 4.75rem; }
+.auth-toggle {
+  position: absolute; top: 3px; right: 3px; bottom: 3px; min-width: 4rem;
+  background: none; border: 0; border-radius: var(--radius-control); color: rgb(var(--fg-2)); font: inherit; font-size: var(--text-sm); cursor: pointer;
+}
+.auth-toggle:hover { background: rgb(var(--raised)); color: rgb(var(--fg)); }
+.auth-rules { list-style: none; margin: var(--space-2) 0 0; padding: 0; font-size: var(--text-sm); color: rgb(var(--mute)); }
+.auth-rules li { display: flex; align-items: center; gap: var(--space-2); }
+.auth-rules svg { width: 0.9rem; height: 0.9rem; flex: 0 0 auto; }
+.auth-rules [data-met] { color: rgb(var(--ok)); }
+.auth-hint-error { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: rgb(var(--bad)); }
+.auth-terms { display: flex; align-items: flex-start; gap: var(--space-3); min-height: var(--touch); font-size: var(--text-sm); color: rgb(var(--fg-2)); cursor: pointer; }
+.auth-terms input { margin-top: 0.2rem; }
+.auth-switch { margin: var(--space-5) 0 0; font-size: var(--text-sm); color: rgb(var(--fg-2)); max-width: none; }
+.auth-switch a { color: rgb(var(--accent)); text-underline-offset: 2px; }
+
+@media (max-width: 56rem) {
+  .workspace-shell.auth-page { grid-template-columns: 1fr; }
+  .auth-aside { padding: var(--space-4) var(--gutter); border-right: 0; border-bottom: var(--border) solid rgb(var(--line)); }
+  .auth-aside-body, .auth-back { display: none; }
+  .auth-main { align-items: flex-start; }
+}
