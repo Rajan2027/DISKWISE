@@ -2,9 +2,23 @@
 
 ## 1. Deployment Status
 
-<badge color="warning">Not yet tested in development</badge>
+<badge color="info">Partially verified</badge>
 
-The deployment configuration files and instructions have been created but have not yet been executed in a development or staging environment.
+The deployment configuration has undergone local development and staging verification.
+
+Verified:
+- The Render production Docker image was built and smoke-tested.
+- The Render container served the frontend and passed API health checks in the configured test environment.
+- PostgreSQL staging migrations reached `0003_user_settings (head)`, with no pending Alembic schema changes.
+- Docker Compose configuration validation passed.
+- The Docker Compose backend image built successfully, and its Uvicorn, Alembic, and application imports were verified.
+
+Not yet verified:
+- Complete Docker Compose application startup.
+- Complete public Render deployment.
+- Production backup restoration and operational recovery.
+
+**Important:** These results do not establish production readiness. Complete the remaining tests before using real research data.
 
 **Important:** Test the deployment in staging before using it in production.
 
@@ -69,7 +83,7 @@ The application UI will be available at:
 The backend container performs these operations:
 
 1. Applies database migrations using `alembic upgrade head`.
-2. Starts the Gunicorn application server.
+2. Starts the Uvicorn application server.
 3. Runs with one worker.
 
 **Why one worker?**
@@ -77,6 +91,8 @@ The backend container performs these operations:
 The application currently uses in-process background jobs. Running multiple backend workers could cause job-state and recovery problems.
 
 The deployment therefore uses one backend worker until a durable job queue is implemented.
+
+The backend image has been built successfully, and its Uvicorn and Alembic executables and application imports have been verified. The complete Compose stack has not yet been started.
 
 ### 2.5 Persistent Storage
 
@@ -93,7 +109,12 @@ Do not remove persistent volumes unless you intentionally want to delete the sto
 
 ## 3. Hosting Options
 
-DISKWISE can be hosted using separate frontend and backend services or through Docker Compose.
+DISKWISE currently provides two primary deployment configurations:
+
+- **Docker Compose:** Separate Nginx frontend, FastAPI backend, and PostgreSQL containers.
+- **Render single-service deployment:** One Docker-based web service builds the React frontend and serves it through FastAPI, using PostgreSQL and persistent storage.
+
+Separate frontend and backend hosting is also possible, but requires correct API routing, CORS, and persistent storage configuration.
 
 ### 3.1 Frontend Hosting
 
@@ -131,6 +152,10 @@ It contains or references:
 Use persistent disk storage or suitable object storage.
 
 Do not use temporary container storage for important research data.
+
+**Render deployment:** Mount a persistent disk at `/data`. The application storage directory must be `/data/storage`. Without persistent storage, uploaded FITS files and generated research artifacts may be lost when the service restarts or is redeployed.
+
+**Docker Compose deployment:** Named volumes store PostgreSQL data and application research files.
 
 ### 3.3 GPU Requirements
 
@@ -315,9 +340,16 @@ python -m alembic upgrade head
 
 This updates the database schema to the latest migration version.
 
-The migration process was tested against a fresh SQLite database. PostgreSQL migration behavior has not yet been verified.
+**Migration verification results:**
 
-Therefore, test PostgreSQL migrations in staging before production deployment.
+- Fresh SQLite database migration: tested successfully.
+- PostgreSQL staging migration: tested successfully.
+- Staging database reached `0003_user_settings (head)`.
+- `alembic check` reported: `No new upgrade operations detected`.
+
+For Docker Compose, the backend container applies migrations automatically during startup.
+
+For the Render single-service deployment, apply migrations deliberately against the Render PostgreSQL database before deploying the application. The Render Docker container does not automatically apply migrations.
 
 ---
 
@@ -488,7 +520,7 @@ python -m alembic upgrade head
 
 This applies all pending database migrations.
 
-**Verification status:** Fresh SQLite migration testing was completed. PostgreSQL migration testing remains pending.
+**Verification status:** Fresh SQLite migration testing and PostgreSQL staging migration testing were completed successfully. Staging reached `0003_user_settings (head)`, and `alembic check` reported no new upgrade operations.
 
 ## 8.3 Logging
 
@@ -619,8 +651,8 @@ The following items still need verification or improvement.
 
 | Area | Current status |
 |---|---|
-| Docker Compose files | Written but not executed. |
-| PostgreSQL migrations | Not tested. |
+| Docker Compose configuration | Configuration validation and backend image build passed; full stack startup remains untested. |
+| PostgreSQL migrations | Staging migration verified through `0003_user_settings`; Alembic check passed. |
 | SQLite migrations | Tested against a fresh database. |
 | Frontend static hosting | Hosting instructions provided; deployment not verified. |
 | Persistent file storage | Required; production configuration must be tested. |
@@ -636,19 +668,20 @@ The following items still need verification or improvement.
 
 ## 12. Final Deployment Assessment
 
-DISKWISE includes deployment instructions for Docker Compose, separate frontend and backend hosting, PostgreSQL, researcher authentication, administrator setup, and persistent storage.
+DISKWISE includes deployment configurations for Docker Compose and a single-service Render deployment, along with PostgreSQL migrations, researcher authentication, administrator setup, and persistent storage support.
 
-However, the deployment files have not yet been executed in development.
+Local Docker image testing, application import checks, and PostgreSQL staging migration verification have been completed. However, a complete Docker Compose deployment and a public Render deployment have not yet been verified.
 
-The most important next steps are:
+The remaining steps are:
 
-1. Test Docker Compose in a staging environment.
-2. Verify PostgreSQL migrations.
-3. Test administrator creation and researcher registration.
-4. Verify owner-scoped access control.
-5. Test persistent FITS and model artifact storage.
-6. Verify HTTPS and secure cookie behavior.
-7. Test backup and restoration.
-8. Test job recovery and deployment restart behavior.
+1. Start and test the complete Docker Compose stack.
+2. Verify backend and frontend communication through Nginx.
+3. Complete the Render web service configuration and deployment.
+4. Verify Render persistent storage and research artifact persistence.
+5. Test administrator creation and researcher registration.
+6. Verify owner-scoped access control and authentication rate limiting.
+7. Verify HTTPS, secure cookies, and production CORS configuration.
+8. Test backup restoration and database recovery.
+9. Test job recovery and application restart behavior.
 
 **Production readiness should be confirmed only after these tests have been completed successfully.**
