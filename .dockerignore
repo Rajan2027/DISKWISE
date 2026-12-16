@@ -1,0 +1,30 @@
+
+# Python environments
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Git
+.git/
+
+# Runtime storage (use persistent disk)
+storage/
+
+# Frontend generated dependencies and builds
+frontend/node_modules/
+frontend/dist/
+
+# Local databases and environment files
+*.db
+.env
+.env.*
+
+# Python generated files
+*.pyc
+*.pyo
+
+# Temporary files
+*.bak
+*.patch
