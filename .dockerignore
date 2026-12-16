@@ -28,3 +28,9 @@ frontend/dist/
 # Temporary files
 *.bak
 *.patch
+*.phase04-security-backup
+worker-security-test-report.txt
+
+diskwise_test_data/
+tests/
+desktop/

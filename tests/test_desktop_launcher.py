@@ -82,8 +82,17 @@ class _Health(http.server.BaseHTTPRequestHandler):
 def _serve(code=200, body=None):
     handler = type("H", (_Health,), {"code": code, **({"body": body} if body else {})})
     srv = http.server.HTTPServer(("127.0.0.1", 0), handler)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    srv._test_thread = thread
     return srv
+
+
+def _stop(srv):
+    """Stop the test server and release its socket and background thread."""
+    srv.shutdown()
+    srv.server_close()
+    srv._test_thread.join(timeout=2)
 
 
 def test_a_running_server_is_found_through_its_instance_file(tmp_path):
@@ -92,7 +101,7 @@ def test_a_running_server_is_found_through_its_instance_file(tmp_path):
         (tmp_path / "desktop.json").write_text(json.dumps({"port": srv.server_address[1], "pid": 1}))
         assert dd.running_instance(tmp_path) == f"http://127.0.0.1:{srv.server_address[1]}"
     finally:
-        srv.shutdown()
+        _stop(srv)
 
 
 def test_stale_missing_or_unhealthy_instances_are_ignored(tmp_path):
@@ -106,7 +115,7 @@ def test_stale_missing_or_unhealthy_instances_are_ignored(tmp_path):
         (tmp_path / "desktop.json").write_text(json.dumps({"port": srv.server_address[1]}))
         assert dd.running_instance(tmp_path) is None                                     # answers, but unhealthy
     finally:
-        srv.shutdown()
+        _stop(srv)
 
 
 def test_waiting_for_the_server_gives_up_when_it_never_starts_or_has_died():
@@ -119,4 +128,4 @@ def test_waiting_succeeds_as_soon_as_the_server_answers():
     try:
         assert dd.wait_until_healthy(f"http://127.0.0.1:{srv.server_address[1]}", timeout=5) is True
     finally:
-        srv.shutdown()
+        _stop(srv)

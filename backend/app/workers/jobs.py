@@ -15,7 +15,7 @@ import numpy as np
 import diskwise_core
 from diskwise_core import fits_io, preprocessing
 
-from ..models import Image, Job, PreprocessingRun
+from ..models import Dataset, Image, Job, PreprocessingRun
 from ..services.storage import Storage
 
 
@@ -64,12 +64,24 @@ def run_preprocessing(session_factory, storage: Storage, job_id: int) -> None:
     db = session_factory()
     key = None
     try:
-        job = _begin(db, job_id)               # honours a cancel issued while the job was still queued
+        job = _begin(db, job_id, "preprocessing")               # honours a cancel issued while the job was still queued
         if job is None:
             return
         p = job.params
+
+        _owned(db, Dataset, job.dataset_id, job.owner_id, "Dataset")
+
         cfg = preprocessing.config_for_preset(p["preset"], p["target_size"])
-        images = db.query(Image).filter(Image.dataset_id == job.dataset_id).order_by(Image.id).all()
+
+        images = (
+            db.query(Image)
+            .filter(
+                Image.dataset_id == job.dataset_id,
+                Image.owner_id == job.owner_id,
+            )
+            .order_by(Image.id)
+            .all()
+        )
         if not images:
             raise ValueError("Dataset contains no images.")
         arrays, ids, failed, warns = [], [], [], []
@@ -100,7 +112,7 @@ def run_preprocessing(session_factory, storage: Storage, job_id: int) -> None:
     except Exception as exc:
         if key:
             storage.remove("processed", key, ".npz")
-        _fail(db, job_id, exc)
+        _fail(db, job_id, exc, "preprocessing")
     finally:
         db.close()
 
@@ -156,23 +168,98 @@ def get_reconstructor():
     return load
 
 
-def _begin(db, job_id):
+def _owned(db, model, record_id, owner_id, label):
+    """Return a record only when it belongs to the worker job's owner."""
+    if owner_id is None:
+        raise ValueError("Worker job has no owner.")
+
+    if record_id is None:
+        raise ValueError(f"{label} reference is missing.")
+
+    record = (
+        db.query(model)
+        .filter(
+            model.id == record_id,
+            model.owner_id == owner_id,
+        )
+        .one_or_none()
+    )
+
+    if record is None:
+        raise ValueError(f"{label} not found or not owned by this job.")
+
+    return record
+
+
+def _owned_images(db, image_ids, owner_id, dataset_id, expected_ids=None):
+    """Validate image IDs against the owner, dataset and preprocessing manifest."""
+    if owner_id is None or dataset_id is None:
+        raise ValueError("Image ownership context is incomplete.")
+
+    ids = [int(image_id) for image_id in image_ids]
+
+    if not ids:
+        raise ValueError("Preprocessing bundle contains no image references.")
+
+    if len(ids) != len(set(ids)):
+        raise ValueError("Preprocessing bundle contains duplicate image references.")
+
+    if expected_ids is not None:
+        expected = [int(image_id) for image_id in expected_ids]
+        if ids != expected:
+            raise ValueError("Preprocessing bundle image references do not match its database manifest.")
+
+    records = (
+        db.query(Image)
+        .filter(
+            Image.id.in_(ids),
+            Image.owner_id == owner_id,
+            Image.dataset_id == dataset_id,
+        )
+        .all()
+    )
+
+    if len(records) != len(ids):
+        raise ValueError("One or more preprocessing images are missing or not owned by this job.")
+
+    return {record.id: record for record in records}
+
+
+def _begin(db, job_id, expected_kind):
+    """Load and validate the worker job before processing its inputs."""
     job = db.get(Job, job_id)
-    if job is None or job.status in ("cancelled", "cancelling"):
-        if job is not None and job.status == "cancelling":
+
+    if job is None:
+        return None
+
+    if job.status in ("cancelled", "cancelling"):
+        if job.status == "cancelling":
             job.status, job.finished_at = "cancelled", _now()
             db.commit()
         return None
+
+    if job.owner_id is None:
+        raise ValueError("Worker job has no owner.")
+
+    if job.kind != expected_kind:
+        raise ValueError("Worker job type does not match the requested worker.")
+
     job.status, job.started_at = "running", _now()
     db.commit()
     return job
 
 
-def _fail(db, job_id, exc):
+def _fail(db, job_id, exc, expected_kind):
+    """Fail only the job type that this worker was authorized to execute."""
     db.rollback()
     job = db.get(Job, job_id)
-    if job is None:                            # the job row was deleted while it was running
+
+    if job is None:
         return
+
+    if job.kind != expected_kind:
+        return
+
     job.status, job.error, job.finished_at = "failed", scrub_error(exc), _now()
     job.software_versions = versions()
     db.commit()
@@ -202,18 +289,38 @@ def run_training(session_factory, storage: Storage, job_id: int) -> None:
     db = session_factory()
     key = None
     try:
-        job = _begin(db, job_id)
+        job = _begin(db, job_id, "training")
         if job is None:
             return
         p = job.params
-        run = db.get(PreprocessingRun, p["preprocessing_run_id"])
+
+        run = _owned(
+            db, PreprocessingRun, p["preprocessing_run_id"],
+            job.owner_id, "Preprocessing run"
+        )
+        if run.dataset_id != job.dataset_id:
+            raise ValueError("Preprocessing run does not belong to this training job's dataset.")
+
+        preprocessing_job = _owned(
+            db, Job, run.job_id, job.owner_id, "Preprocessing job"
+        )
+        if preprocessing_job.kind != "preprocessing":
+            raise ValueError("Preprocessing run has an invalid parent job.")
+
         z = np.load(storage.path("processed", run.storage_key, ".npz"))
         images, ids = z["images"], [int(i) for i in z["image_ids"]]
+
+        if len(images) != len(ids):
+            raise ValueError("Preprocessing image data and image references have different lengths.")
+
+        image_records = _owned_images(
+            db, ids, job.owner_id, run.dataset_id, run.image_ids
+        )
         size = images.shape[-1]
         notes = []
         val = None
         if p["val_fraction"] > 0:
-            names = {i.id: i.original_filename for i in db.query(Image).filter(Image.id.in_(ids))}
+            names = {image_id: record.original_filename for image_id, record in image_records.items()}
             # Never silently train on the full dataset when the requested
             # group-aware holdout cannot be constructed. That would make a
             # configured validation run appear more rigorous than it is.
@@ -252,7 +359,7 @@ def run_training(session_factory, storage: Storage, job_id: int) -> None:
     except Exception as exc:
         if key:
             storage.remove("models", key, ".pt"); storage.remove("models", key, ".json")
-        _fail(db, job_id, exc)
+        _fail(db, job_id, exc, "training")
     finally:
         db.close()
 
@@ -262,28 +369,67 @@ def run_feature_extraction(session_factory, storage: Storage, job_id: int) -> No
     from ..models import FeatureExtraction, ModelVersion
     db = session_factory()
     try:
-        job = _begin(db, job_id)
+        job = _begin(db, job_id, "feature_extraction")
         if job is None:
             return
-        run = db.get(PreprocessingRun, job.params["preprocessing_run_id"])
-        mv = db.get(ModelVersion, job.params["model_version_id"])
+        run = _owned(
+            db, PreprocessingRun, job.params["preprocessing_run_id"],
+            job.owner_id, "Preprocessing run"
+        )
+        mv = _owned(
+            db, ModelVersion, job.params["model_version_id"],
+            job.owner_id, "Model"
+        )
+
+        if run.dataset_id != job.dataset_id:
+            raise ValueError("Preprocessing run does not belong to this feature-extraction job's dataset.")
+
+        preprocessing_job = _owned(
+            db, Job, run.job_id, job.owner_id, "Preprocessing job"
+        )
+        if preprocessing_job.kind != "preprocessing":
+            raise ValueError("Preprocessing run has an invalid parent job.")
+
+        if mv.training_job_id is not None:
+            training_job = _owned(
+                db, Job, mv.training_job_id, job.owner_id, "Model training job"
+            )
+            if training_job.kind != "training":
+                raise ValueError("Model has an invalid training job.")
+
+        if mv.preprocessing_run_id is not None:
+            training_run = _owned(
+                db, PreprocessingRun, mv.preprocessing_run_id,
+                job.owner_id, "Model training preprocessing run"
+            )
+            if mv.dataset_id is not None and training_run.dataset_id != mv.dataset_id:
+                raise ValueError("Model training dataset does not match its training preprocessing run.")
+
         if run.config["target_size"] != mv.img_size:
             raise ValueError(f"Image size mismatch: preprocessing {run.config['target_size']} vs model {mv.img_size}.")
+
         z = np.load(storage.path("processed", run.storage_key, ".npz"))
+        ids = [int(i) for i in z["image_ids"]]
+
+        if len(z["images"]) != len(ids):
+            raise ValueError("Preprocessing image data and image references have different lengths.")
+
+        _owned_images(db, ids, job.owner_id, run.dataset_id, run.image_ids)
+
         embed, _ = get_model_loader()(storage.path("models", mv.storage_key, ".pt"))
         feats = np.asarray(embed(z["images"]), dtype=np.float32)
         if feats.shape != (len(z["images"]), mv.latent_dim) or not np.isfinite(feats).all():
             raise ValueError(f"Unexpected feature matrix {feats.shape} (expected latent dim {mv.latent_dim}, finite values).")
         key = storage.new_key()
-        np.savez_compressed(storage.path("processed", key, ".npz"), features=feats, image_ids=z["image_ids"])
+        np.savez_compressed(storage.path("processed", key, ".npz"), features=feats, image_ids=np.asarray(ids))
         db.add(FeatureExtraction(owner_id=job.owner_id, job_id=job.id, preprocessing_run_id=run.id, model_version_id=mv.id, storage_key=key,
-                                 n_images=len(feats), latent_dim=feats.shape[1], image_ids=[int(i) for i in z["image_ids"]]))
+                                 n_images=len(feats), latent_dim=feats.shape[1], image_ids=ids))
         job.status, job.finished_at, job.progress = "completed", _now(), 1.0
         job.result = {"n_images": len(feats), "latent_dim": int(feats.shape[1])}
         job.software_versions = versions()
         db.commit()
     except Exception as exc:
-        _fail(db, job_id, exc)
+        _fail(db, job_id, exc, "feature_extraction")
     finally:
         db.close()
 
@@ -293,18 +439,62 @@ def run_clustering_job(session_factory, storage: Storage, job_id: int) -> None:
     from collections import Counter
 
     from diskwise_core import clustering
-    from ..models import Cluster, ClusterAssignment, ClusteringRun, FeatureExtraction
+    from ..models import (
+        Cluster, ClusterAssignment, ClusteringRun,
+        FeatureExtraction, ModelVersion,
+    )
     db = session_factory()
     artifact_key = None
     try:
-        job = _begin(db, job_id)
+        job = _begin(db, job_id, "clustering")
         if job is None:
             return
         p = dict(job.params)
-        fe = db.get(FeatureExtraction, p.pop("feature_extraction_id"))
+        fe = _owned(
+            db, FeatureExtraction, p.pop("feature_extraction_id"),
+            job.owner_id, "Feature extraction"
+        )
         run_stability = p.pop("run_stability")
+
+        run = _owned(
+            db, PreprocessingRun, fe.preprocessing_run_id,
+            job.owner_id, "Feature extraction preprocessing run"
+        )
+        if run.dataset_id != job.dataset_id:
+            raise ValueError("Feature extraction does not belong to this clustering job's dataset.")
+
+        feature_job = _owned(
+            db, Job, fe.job_id, job.owner_id, "Feature extraction job"
+        )
+        if feature_job.kind != "feature_extraction":
+            raise ValueError("Feature extraction has an invalid parent job.")
+
+        model = _owned(
+            db, ModelVersion, fe.model_version_id, job.owner_id, "Model"
+        )
+
+        if model.training_job_id is not None:
+            training_job = _owned(
+                db, Job, model.training_job_id, job.owner_id, "Model training job"
+            )
+            if training_job.kind != "training":
+                raise ValueError("Model has an invalid training job.")
+
+        if model.preprocessing_run_id is not None:
+            model_training_run = _owned(
+                db, PreprocessingRun, model.preprocessing_run_id,
+                job.owner_id, "Model training preprocessing run"
+            )
+            if model.dataset_id is not None and model_training_run.dataset_id != model.dataset_id:
+                raise ValueError("Model training dataset does not match its preprocessing run.")
+
         z = np.load(storage.path("processed", fe.storage_key, ".npz"))
         feats, ids = z["features"], [int(i) for i in z["image_ids"]]
+
+        if len(feats) != len(ids):
+            raise ValueError("Feature data and image references have different lengths.")
+
+        _owned_images(db, ids, job.owner_id, run.dataset_id, fe.image_ids)
         if len(feats) < 10:
             raise ValueError("At least 10 images are required for clustering.")
         cfg = clustering.ClusterConfig(**p)
@@ -336,7 +526,7 @@ def run_clustering_job(session_factory, storage: Storage, job_id: int) -> None:
     except Exception as exc:
         if artifact_key:
             storage.remove("models", artifact_key, ".pkl")
-        _fail(db, job_id, exc)
+        _fail(db, job_id, exc, "clustering")
     finally:
         db.close()
 
@@ -349,15 +539,53 @@ def run_validation(session_factory, storage: Storage, job_id: int) -> None:
     from ..models import ModelVersion, ValidationRun
     db = session_factory()
     try:
-        job = _begin(db, job_id)
+        job = _begin(db, job_id, "validation")
         if job is None:
             return
         p = job.params
-        run = db.get(PreprocessingRun, p["preprocessing_run_id"])
-        mv = db.get(ModelVersion, p["model_version_id"])
+        run = _owned(
+            db, PreprocessingRun, p["preprocessing_run_id"],
+            job.owner_id, "Preprocessing run"
+        )
+        mv = _owned(
+            db, ModelVersion, p["model_version_id"],
+            job.owner_id, "Model"
+        )
+
+        if run.dataset_id != job.dataset_id:
+            raise ValueError("Preprocessing run does not belong to this validation job's dataset.")
+
+        preprocessing_job = _owned(
+            db, Job, run.job_id, job.owner_id, "Preprocessing job"
+        )
+        if preprocessing_job.kind != "preprocessing":
+            raise ValueError("Preprocessing run has an invalid parent job.")
+
+        if mv.training_job_id is not None:
+            training_job = _owned(
+                db, Job, mv.training_job_id, job.owner_id, "Model training job"
+            )
+            if training_job.kind != "training":
+                raise ValueError("Model has an invalid training job.")
+
+        if mv.preprocessing_run_id is not None:
+            model_training_run = _owned(
+                db, PreprocessingRun, mv.preprocessing_run_id,
+                job.owner_id, "Model training preprocessing run"
+            )
+            if mv.dataset_id is not None and model_training_run.dataset_id != mv.dataset_id:
+                raise ValueError("Model training dataset does not match its preprocessing run.")
+
         if run.config["target_size"] != mv.img_size:
             raise ValueError(f"Image size mismatch: preprocessing {run.config['target_size']} vs model {mv.img_size}.")
         z = np.load(storage.path("processed", run.storage_key, ".npz"))
+        validation_ids = [int(i) for i in z["image_ids"]]
+
+        if len(z["images"]) != len(validation_ids):
+            raise ValueError("Preprocessing image data and image references have different lengths.")
+
+        _owned_images(db, validation_ids, job.owner_id, run.dataset_id, run.image_ids)
+
         rng = np.random.default_rng(p["seed"])
         idx = np.sort(rng.choice(len(z["images"]), size=min(p["max_images"], len(z["images"])), replace=False))
         imgs = z["images"][idx].astype(np.float32)
@@ -400,7 +628,7 @@ def run_validation(session_factory, storage: Storage, job_id: int) -> None:
     except JobCancelled:
         _finish_cancelled(db, job_id)
     except Exception as exc:
-        _fail(db, job_id, exc)
+        _fail(db, job_id, exc, "validation")
     finally:
         db.close()
 
@@ -408,26 +636,61 @@ def run_validation(session_factory, storage: Storage, job_id: int) -> None:
 @limited
 def run_sensitivity(session_factory, storage: Storage, job_id: int) -> None:
     from diskwise_core import clustering
-    from ..models import FeatureExtraction
+    from ..models import FeatureExtraction, ModelVersion
     db = session_factory()
     try:
-        job = _begin(db, job_id)
+        job = _begin(db, job_id, "sensitivity")
         if job is None:
             return
         p = job.params
-        fe = db.get(FeatureExtraction, p["feature_extraction_id"])
+        fe = _owned(
+            db, FeatureExtraction, p["feature_extraction_id"],
+            job.owner_id, "Feature extraction"
+        )
+        run = _owned(
+            db, PreprocessingRun, fe.preprocessing_run_id,
+            job.owner_id, "Feature extraction preprocessing run"
+        )
+
+        if run.dataset_id != job.dataset_id:
+            raise ValueError("Feature extraction does not belong to this sensitivity job's dataset.")
+
+        feature_job = _owned(
+            db, Job, fe.job_id, job.owner_id, "Feature extraction job"
+        )
+        if feature_job.kind != "feature_extraction":
+            raise ValueError("Feature extraction has an invalid parent job.")
+
+        model = _owned(
+            db, ModelVersion, fe.model_version_id, job.owner_id, "Model"
+        )
+        if model.training_job_id is not None:
+            training_job = _owned(
+                db, Job, model.training_job_id, job.owner_id, "Model training job"
+            )
+            if training_job.kind != "training":
+                raise ValueError("Model has an invalid training job.")
+
         z = np.load(storage.path("processed", fe.storage_key, ".npz"))
+        ids = [int(i) for i in z["image_ids"]]
+
+        if len(z["features"]) != len(ids):
+            raise ValueError("Feature data and image references have different lengths.")
+
+        _owned_images(db, ids, job.owner_id, run.dataset_id, fe.image_ids)
+
         res = clustering.hdbscan_sweep(z["features"], clustering.ClusterConfig(seed=p["seed"]), p["min_cluster_sizes"], p["min_samples"])
         job.result = res
         job.status, job.finished_at, job.progress = "completed", _now(), 1.0
         job.software_versions = versions()
         db.commit()
     except Exception as exc:
-        _fail(db, job_id, exc)
+        _fail(db, job_id, exc, "sensitivity")
     finally:
         db.close()
 
 
+@limited
 def run_heldout_evaluation(session_factory, storage: Storage, job_id: int) -> None:
     """Reconstruction error on a dataset the model was not trained on, next to the same measure on the model's own
     training data. Also reports how many held-out images are byte-identical to training images (leakage)."""
@@ -437,15 +700,56 @@ def run_heldout_evaluation(session_factory, storage: Storage, job_id: int) -> No
     from ..models import ModelVersion, ValidationRun
     db = session_factory()
     try:
-        job = _begin(db, job_id)
+        job = _begin(db, job_id, "heldout")
         if job is None:
             return
         p = job.params
-        test_run = db.get(PreprocessingRun, p["preprocessing_run_id"])
-        mv = db.get(ModelVersion, p["model_version_id"])
-        train_run = db.get(PreprocessingRun, mv.preprocessing_run_id) if mv.preprocessing_run_id else None
+        test_run = _owned(
+            db, PreprocessingRun, p["preprocessing_run_id"],
+            job.owner_id, "Held-out preprocessing run"
+        )
+        mv = _owned(
+            db, ModelVersion, p["model_version_id"],
+            job.owner_id, "Model"
+        )
+
+        if test_run.dataset_id != job.dataset_id:
+            raise ValueError("Held-out preprocessing run does not belong to this job's dataset.")
+
+        train_run = (
+            _owned(
+                db, PreprocessingRun, mv.preprocessing_run_id,
+                job.owner_id, "Model training preprocessing run"
+            )
+            if mv.preprocessing_run_id else None
+        )
         if train_run is None:
             raise ValueError("The model's training preprocessing run no longer exists, so a training-data baseline cannot be computed.")
+        if train_run.dataset_id != mv.dataset_id:
+            raise ValueError("Model training preprocessing run does not match the model's training dataset.")
+
+        if test_run.dataset_id == train_run.dataset_id:
+            raise ValueError("Held-out evaluation requires a dataset different from the model's training dataset.")
+
+        test_parent = _owned(
+            db, Job, test_run.job_id, job.owner_id, "Held-out preprocessing job"
+        )
+        if test_parent.kind != "preprocessing":
+            raise ValueError("Held-out preprocessing run has an invalid parent job.")
+
+        train_parent = _owned(
+            db, Job, train_run.job_id, job.owner_id, "Training preprocessing job"
+        )
+        if train_parent.kind != "preprocessing":
+            raise ValueError("Training preprocessing run has an invalid parent job.")
+
+        if mv.training_job_id is not None:
+            training_job = _owned(
+                db, Job, mv.training_job_id, job.owner_id, "Model training job"
+            )
+            if training_job.kind != "training":
+                raise ValueError("Model has an invalid training job.")
+
         for r in (test_run, train_run):
             if r.config["target_size"] != mv.img_size:
                 raise ValueError(f"Image size mismatch: preprocessing {r.config['target_size']} vs model {mv.img_size}.")
@@ -453,9 +757,16 @@ def run_heldout_evaluation(session_factory, storage: Storage, job_id: int) -> No
 
         def sample(run):
             z = np.load(storage.path("processed", run.storage_key, ".npz"))
+            ids = [int(i) for i in z["image_ids"]]
+
+            if len(z["images"]) != len(ids):
+                raise ValueError("Preprocessing image data and image references have different lengths.")
+
+            _owned_images(db, ids, job.owner_id, run.dataset_id, run.image_ids)
+
             n = len(z["images"])
             idx = np.sort(rng.choice(n, size=min(p["max_images"], n), replace=False))
-            return z["images"][idx].astype(np.float32), [int(i) for i in z["image_ids"][idx]]
+            return z["images"][idx].astype(np.float32), [ids[i] for i in idx]
 
         test_imgs, test_ids = sample(test_run)
         train_imgs, _ = sample(train_run)
@@ -466,8 +777,19 @@ def run_heldout_evaluation(session_factory, storage: Storage, job_id: int) -> No
         e_train = np.asarray(score(train_imgs))
         _check_cancel(db, job)
         e_test = np.asarray(score(test_imgs))
-        train_hashes = set(db.scalars(select(Image.sha256).where(Image.dataset_id == mv.dataset_id)))
-        test_hashes = set(db.scalars(select(Image.sha256).where(Image.id.in_(test_ids))))
+        train_hashes = set(db.scalars(
+            select(Image.sha256).where(
+                Image.owner_id == job.owner_id,
+                Image.dataset_id == mv.dataset_id,
+            )
+        ))
+        test_hashes = set(db.scalars(
+            select(Image.sha256).where(
+                Image.owner_id == job.owner_id,
+                Image.dataset_id == test_run.dataset_id,
+                Image.id.in_(test_ids),
+            )
+        ))
         summary = validation.heldout_summary(e_train, e_test)
         db.add(ValidationRun(
             owner_id=job.owner_id, job_id=job.id, model_version_id=mv.id, preprocessing_run_id=test_run.id, kind="heldout",
@@ -483,6 +805,6 @@ def run_heldout_evaluation(session_factory, storage: Storage, job_id: int) -> No
     except JobCancelled:
         _finish_cancelled(db, job_id)
     except Exception as exc:
-        _fail(db, job_id, exc)
+        _fail(db, job_id, exc, "heldout")
     finally:
         db.close()

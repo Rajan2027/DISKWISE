@@ -12,4 +12,4 @@ COPY alembic.ini .
 RUN useradd -m app && mkdir -p /data/storage && chown -R app /data /app
 USER app
 EXPOSE 8000
-CMD ["sh", "-c", "alembic upgrade head && gunicorn -k uvicorn.workers.UvicornWorker -w 1 -b 0.0.0.0:8000 'backend.app.main:create_app()'"]
+CMD ["sh", "-c", "alembic upgrade head && uvicorn backend.app.main:create_app --factory --host 0.0.0.0 --port 8000 --workers 1"]

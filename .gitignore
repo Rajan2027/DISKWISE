@@ -13,3 +13,8 @@ storage/
 .ruff_cache/
 *.bak
 *.patch
+*.phase04-security-backup
+worker-security-test-report.txt
+
+# Local patch backups
+*.before-heldout-limiter

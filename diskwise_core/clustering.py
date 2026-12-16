@@ -45,7 +45,7 @@ def run_clustering(latents: np.ndarray, cfg: ClusterConfig | None = None) -> dic
     cfg = resolve(cfg or ClusterConfig(), len(latents))
     emb_pca, pca = run_pca(latents, cfg.pca_components, cfg.seed)
     reducer = umap.UMAP(n_components=cfg.umap_n_components, n_neighbors=cfg.umap_n_neighbors,
-                        min_dist=cfg.umap_min_dist, metric=cfg.umap_metric, random_state=cfg.seed)
+                        min_dist=cfg.umap_min_dist, metric=cfg.umap_metric, random_state=cfg.seed, n_jobs=1, compatibility_layout=True)
     emb = reducer.fit_transform(emb_pca)
     space = emb if cfg.cluster_space == "umap" else emb_pca
     clusterer = hdbscan.HDBSCAN(min_cluster_size=cfg.min_cluster_size, min_samples=cfg.min_samples,
@@ -111,7 +111,7 @@ def hdbscan_sweep(latents: np.ndarray, cfg: ClusterConfig | None = None, min_clu
     n = len(latents)
     emb_pca, _ = run_pca(latents, cfg.pca_components, cfg.seed)
     emb = umap.UMAP(n_components=cfg.umap_n_components, n_neighbors=cfg.umap_n_neighbors, min_dist=cfg.umap_min_dist,
-                    metric=cfg.umap_metric, random_state=cfg.seed).fit_transform(emb_pca)
+                    metric=cfg.umap_metric, random_state=cfg.seed, n_jobs=1, compatibility_layout=True).fit_transform(emb_pca)
     space = emb if cfg.cluster_space == "umap" else emb_pca
 
     def fit(mcs, ms):
