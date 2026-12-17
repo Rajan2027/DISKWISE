@@ -18,3 +18,7 @@ worker-security-test-report.txt
 
 # Local patch backups
 *.before-heldout-limiter
+.vercel
+.env*
+
+!.env.example
