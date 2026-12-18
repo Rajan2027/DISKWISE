@@ -38,4 +38,16 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" (Get-ChildItem packaging\Output\DiskWise-Setup-*.exe).FullName --title "DiskWise ${{ github.ref_name }}" --generate-notes
+          TAG: ${{ github.ref_name }}
+        run: |
+          $files = @(Get-ChildItem packaging\Output\DiskWise-Setup-*.exe)
+          if ($files.Count -eq 0) { throw "No installer was produced in packaging\Output, so no release was created." }
+          $paths = $files | ForEach-Object { $_.FullName }
+          gh release view $env:TAG --json tagName | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $env:TAG exists; replacing its installer."
+            gh release upload $env:TAG $paths --clobber
+          } else {
+            gh release create $env:TAG $paths --title "DiskWise $env:TAG" --generate-notes
+          }
+          if ($LASTEXITCODE -ne 0) { throw "gh release step failed (exit code $LASTEXITCODE)." }
