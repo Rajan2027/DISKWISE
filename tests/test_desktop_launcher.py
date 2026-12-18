@@ -129,3 +129,19 @@ def test_waiting_succeeds_as_soon_as_the_server_answers():
         assert dd.wait_until_healthy(f"http://127.0.0.1:{srv.server_address[1]}", timeout=5) is True
     finally:
         _stop(srv)
+
+
+def test_the_window_keeps_cookies_between_launches_so_the_user_stays_signed_in(tmp_path, monkeypatch):
+    """A private pywebview window drops every cookie on exit, which would sign the user out each time the app closes."""
+    import sys
+    import types
+    started = {}
+    fake = types.ModuleType("webview")
+    fake.settings = {}
+    fake.create_window = lambda *a, **k: started.setdefault("window", (a, k))
+    fake.start = lambda *a, **k: started.setdefault("start", k)
+    monkeypatch.setitem(sys.modules, "webview", fake)
+    dd.open_window("http://127.0.0.1:5000", headless=False, log=None, data_dir=tmp_path)
+    assert started["start"]["private_mode"] is False
+    storage = Path(started["start"]["storage_path"])
+    assert storage.is_dir() and storage.parent == tmp_path       # inside the user's own DiskWise folder

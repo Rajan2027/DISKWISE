@@ -180,7 +180,14 @@ def _control_window(url: str) -> None:
     root.mainloop()
 
 
-def open_window(url: str, headless: bool = False, log=None) -> None:
+def webview_storage_dir(data_dir: Path) -> Path:
+    """Where the window keeps its cookies. Inside the user's own DiskWise folder, next to the database."""
+    path = data_dir / "webview"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def open_window(url: str, headless: bool = False, log=None, data_dir: Path | None = None) -> None:
     """Show the app until the user closes it."""
     if headless:
         print(f"{APP_NAME} is running at {url}. Press Ctrl+C to stop.")
@@ -201,7 +208,9 @@ def open_window(url: str, headless: bool = False, log=None) -> None:
         except Exception:
             pass
         webview.create_window(APP_NAME, url, width=1360, height=880, min_size=(1000, 640))
-        webview.start()
+        # pywebview's default is a private window that forgets every cookie on exit, which signs the user out each
+        # time the app closes. A persistent profile keeps the sign-in cookies, so the next launch restores the session.
+        webview.start(private_mode=False, storage_path=str(webview_storage_dir(data_dir or app_data_dir())))
     except Exception as exc:                                    # e.g. the WebView2 runtime is missing
         if log:
             log.write(f"Native window failed ({exc!r}); using the browser fallback.\n")
@@ -225,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
 
     existing = running_instance(data_dir)
     if existing:                                                # a second launch just opens another window
-        open_window(existing, args.no_window, log)
+        open_window(existing, args.no_window, log, data_dir)
         return 0
 
     root = project_root()
@@ -267,7 +276,7 @@ def main(argv: list[str] | None = None) -> int:
     info_path = data_dir / "desktop.json"
     info_path.write_text(json.dumps({"port": port, "pid": os.getpid()}), encoding="utf-8")
     try:
-        open_window(url, args.no_window, log)
+        open_window(url, args.no_window, log, data_dir)
     finally:
         server.should_exit = True
         thread.join(timeout=15)

@@ -103,3 +103,85 @@ def test_session_management_and_private_audit_feed(client):
     assert any(e["action"] == "account.registered" for e in events.json()["items"])
     assert client.delete(f"/api/auth/sessions/{current['id']}").status_code == 204
     assert client.get("/api/auth/me").status_code == 401
+
+
+# --- Staying signed in across app restarts (desktop app: close the window, open it again) -------------------------
+
+def _only_refresh_cookie(client, value):
+    """What a freshly relaunched app has: the stored refresh cookie, with the short-lived access cookie long gone."""
+    client.cookies.clear()
+    client.cookies.set("diskwise_refresh", value, path="/api/auth")
+
+
+def test_sign_in_is_saved_in_a_persistent_http_only_cookie(client):
+    client.post("/api/auth/logout")
+    response = client.post("/api/auth/register", json={"email": "keep@example.org", "password": "correct-horse-battery-1"})
+    headers = {h.split("=", 1)[0]: h for h in response.headers.get_list("set-cookie")}
+    refresh_header = headers["diskwise_refresh"].lower()
+    assert "httponly" in refresh_header
+    assert "path=/api/auth" in refresh_header                     # sent only to the auth endpoints, never to data routes
+    max_age = int(refresh_header.split("max-age=")[1].split(";")[0])
+    assert max_age >= 7 * 86400                                    # a session cookie (no Max-Age) would vanish on exit
+    assert "httponly" in headers["diskwise_access"].lower()
+
+
+def test_reopening_the_app_restores_the_session_and_refreshes_silently(client):
+    client.post("/api/auth/logout")
+    client.post("/api/auth/register", json={"email": "back@example.org", "password": "correct-horse-battery-1"})
+    _only_refresh_cookie(client, client.cookies.get("diskwise_refresh"))        # app closed, access token expired
+    assert client.get("/api/auth/me").status_code == 401                         # nothing usable without a refresh
+    renewed = client.post("/api/auth/refresh")                                   # what the interface does at launch
+    assert renewed.status_code == 200 and renewed.json()["email"] == "back@example.org"
+    assert client.get("/api/auth/me").status_code == 200
+    assert client.get("/api/datasets").status_code == 200                        # the dashboard's data loads without a password
+
+
+def test_signing_in_again_is_needed_only_after_logout_revocation_or_expiry(client):
+    from datetime import timedelta
+    from backend.app.security import hash_refresh_token, utcnow
+    password = "correct-horse-battery-1"
+    client.post("/api/auth/logout")
+    client.post("/api/auth/register", json={"email": "again@example.org", "password": password})
+
+    def new_session():
+        client.cookies.clear()                                  # start from a clean jar, like a fresh launch
+        assert client.post("/api/auth/login", json={"email": "again@example.org", "password": password}).status_code == 200
+        return client.cookies.get("diskwise_refresh")
+
+    def edit_session(refresh_value, **changes):
+        with client.app.state.session_factory() as db:
+            row = db.scalar(select(AuthSession).where(AuthSession.refresh_token_hash == hash_refresh_token(refresh_value)))
+            for name, value in changes.items():
+                setattr(row, name, value)
+            db.commit()
+
+    # 1. an explicit logout ends the session for good
+    token = new_session()
+    client.post("/api/auth/logout")
+    _only_refresh_cookie(client, token)
+    assert client.post("/api/auth/refresh").status_code == 401
+
+    # 2. a session revoked elsewhere (e.g. from the sessions list) is not restored
+    token = new_session()
+    edit_session(token, revoked_at=utcnow())
+    _only_refresh_cookie(client, token)
+    assert client.post("/api/auth/refresh").status_code == 401
+
+    # 3. an expired refresh token is not restored
+    token = new_session()
+    edit_session(token, expires_at=utcnow() - timedelta(minutes=1))
+    _only_refresh_cookie(client, token)
+    assert client.post("/api/auth/refresh").status_code == 401
+
+    # 4. sliding refresh cannot extend a session beyond its absolute maximum lifetime
+    token = new_session()
+    edit_session(token, created_at=utcnow() - timedelta(days=client.app.state.settings.auth_session_max_days + 1))
+    _only_refresh_cookie(client, token)
+    assert client.post("/api/auth/refresh").status_code == 401
+
+    # ...while a healthy session keeps working through repeated silent refreshes
+    token = new_session()
+    _only_refresh_cookie(client, token)
+    for _ in range(3):
+        assert client.post("/api/auth/refresh").status_code == 200
+    assert client.get("/api/auth/me").status_code == 200
