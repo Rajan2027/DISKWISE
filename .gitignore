@@ -22,3 +22,9 @@ worker-security-test-report.txt
 .env*
 
 !.env.example
+
+# Windows installer build output
+.venv-build/
+packaging/build/
+packaging/dist/
+packaging/Output/
