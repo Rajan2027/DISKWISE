@@ -1,0 +1,53 @@
+name: Build Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    name: DiskWise-Setup.exe
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $v = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".TrimStart("v") } else { "0.0.0-dev" }
+          powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1 -Version $v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DiskWise-Setup
+          path: packaging/Output/DiskWise-Setup-*.exe
+      - name: Attach to the GitHub release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $files = @(Get-ChildItem packaging\Output\DiskWise-Setup-*.exe)
+          if ($files.Count -eq 0) { throw "No installer was produced in packaging\Output, so no release was created." }
+          $paths = $files | ForEach-Object { $_.FullName }
+          gh release view $env:TAG --json tagName | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $env:TAG exists; replacing its installer."
+            gh release upload $env:TAG $paths --clobber
+          } else {
+            gh release create $env:TAG $paths --title "DiskWise $env:TAG" --generate-notes
+          }
+          if ($LASTEXITCODE -ne 0) { throw "gh release step failed (exit code $LASTEXITCODE)." }
