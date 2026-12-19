@@ -8,6 +8,9 @@ interface AuthContextValue {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string) => Promise<void>;
+  /** One-time recovery codes from a new account. Held here until the person confirms they have saved them. */
+  recoveryCodes: string[] | null;
+  acknowledgeRecoveryCodes: () => void;
   logout: () => Promise<void>;
   refresh: () => Promise<boolean>;
 }
@@ -31,6 +34,7 @@ async function authRequest(path: string, body?: unknown): Promise<AuthUser> {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const refresh = useCallback(async () => {
     const renewed = await refreshAuthSession();
     setUser(renewed);
@@ -55,12 +59,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
   const register = useCallback(async (email: string, password: string) => {
     resetPreferencesCache();
-    setUser(await authRequest("/api/auth/register", { email, password }));
+    const { recovery_codes, ...account } = await authRequest("/api/auth/register", { email, password }) as AuthUser & { recovery_codes?: string[] };
+    setRecoveryCodes(recovery_codes && recovery_codes.length ? recovery_codes : null);       // set together with the user, so the codes screen shows first
+    setUser(account);
   }, []);
+  const acknowledgeRecoveryCodes = useCallback(() => setRecoveryCodes(null), []);
   const logout = useCallback(async () => {
-    try { await authRequest("/api/auth/logout", {}); } finally { resetPreferencesCache(); setUser(null); }
+    try { await authRequest("/api/auth/logout", {}); } finally { resetPreferencesCache(); setRecoveryCodes(null); setUser(null); }
   }, []);
-  const value = useMemo(() => ({ user, loading, login, register, logout, refresh }), [user, loading, login, register, logout, refresh]);
+  const value = useMemo(() => ({ user, loading, login, register, recoveryCodes, acknowledgeRecoveryCodes, logout, refresh }),
+    [user, loading, login, register, recoveryCodes, acknowledgeRecoveryCodes, logout, refresh]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

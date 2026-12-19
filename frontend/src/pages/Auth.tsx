@@ -4,6 +4,7 @@ import { Check, Circle } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { useTheme } from "../theme";
 import { Button, ErrorNote } from "../components/ui";
+import { api } from "../services/api";
 
 const MIN_PASSWORD = 12;
 const STEPS = ["Upload and inspect FITS images", "Preprocess them with a recorded recipe", "Train an autoencoder on the shapes", "Extract features and cluster them", "Validate the result", "Export a report"];
@@ -19,7 +20,7 @@ function BrandMark() {
 /** Two columns on wide screens (what DiskWise is, then the form); the form alone on narrow ones. */
 function AuthLayout({ title, lead, children, footer }: { title: string; lead: string; children: React.ReactNode; footer: React.ReactNode }) {
   const { resolved } = useTheme();
-  useEffect(() => { document.title = `${title} · DiskWise`; }, [title]);
+  useEffect(() => { document.title = `${title} Â· DiskWise`; }, [title]);
   return (
     <div className={`workspace-shell auth-page theme-${resolved}`}>
       <a className="skip-to-content" href="#auth-main">Skip to the form</a>
@@ -31,7 +32,7 @@ function AuthLayout({ title, lead, children, footer }: { title: string; lead: st
           <ol className="auth-steps">{STEPS.map((s, i) => <li key={s}><span aria-hidden="true">{i + 1}</span><span>{s}</span></li>)}</ol>
           <p className="auth-note">Structures it finds are candidate morphological features, not planet detections.</p>
         </div>
-        <Link to="/" className="auth-back">← Back to the introduction</Link>
+        <Link to="/" className="auth-back">â† Back to the introduction</Link>
       </aside>
       <main id="auth-main" className="auth-main">
         <div className="auth-card">
@@ -87,8 +88,9 @@ export function Login() {
           <input id={emailId} className="auth-input" type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
         <PasswordField label="Password" value={password} onChange={setPassword} autoComplete="current-password" />
+        <p className="auth-forgot"><Link to="/forgot-password">Forgot password?</Link></p>
         {error && <ErrorNote message={error} />}
-        <Button type="submit" loading={busy} className="w-full">{busy ? "Signing in…" : "Sign in"}</Button>
+        <Button type="submit" loading={busy} className="w-full">{busy ? "Signing inâ€¦" : "Sign in"}</Button>
       </form>
     </AuthLayout>
   );
@@ -144,7 +146,62 @@ export function Register() {
           <span>I agree to use this workspace for responsible scientific research.</span>
         </label>
         {error && <ErrorNote message={error} />}
-        <Button type="submit" loading={busy} className="w-full">{busy ? "Creating account…" : "Create account"}</Button>
+        <Button type="submit" loading={busy} className="w-full">{busy ? "Creating accountâ€¦" : "Create account"}</Button>
+      </form>
+    </AuthLayout>
+  );
+}
+
+export function ForgotPassword() {
+  const emailId = useId();
+  const codeId = useId();
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState("");
+  const [left, setLeft] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function submit(event: FormEvent) {
+    event.preventDefault(); setError("");
+    if (!email.trim()) { setError("Enter your email address."); return; }
+    if (!code.trim()) { setError("Enter one of your recovery codes."); return; }
+    if (password.length < MIN_PASSWORD) { setError(`Choose a new password of at least ${MIN_PASSWORD} characters.`); return; }
+    if (password !== confirm) { setError("The two passwords do not match."); return; }
+    setBusy(true);
+    try { setLeft((await api.resetPassword(email.trim(), code.trim(), password)).recovery_codes_left); }
+    catch (e) { setError(e instanceof Error ? e.message : "Unable to reset the password"); }
+    finally { setBusy(false); }
+  }
+  if (left !== null) {
+    return (
+      <AuthLayout title="Password changed" lead="You can now sign in with your new password. Every other session was signed out."
+        footer={<>Back to <Link to="/login">Sign in</Link></>}>
+        <div className="auth-form">
+          <p role="status">{left === 0 ? "That was your last recovery code. After you sign in, make a new set in Settings."
+            : `You have ${left} recovery code${left === 1 ? "" : "s"} left.${left <= 2 ? " Make a new set in Settings after you sign in." : ""}`}</p>
+          <Link className="auth-submit-link" to="/login">Go to sign in</Link>
+        </div>
+      </AuthLayout>
+    );
+  }
+  return (
+    <AuthLayout title="Reset your password" lead="Enter your email, one of the recovery codes you saved when you created your account, and a new password."
+      footer={<>Remembered it? <Link to="/login">Sign in</Link></>}>
+      <form onSubmit={submit} className="auth-form" noValidate>
+        <div>
+          <label className="auth-label" htmlFor={emailId}>Email</label>
+          <input id={emailId} className="auth-input" type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
+        </div>
+        <div>
+          <label className="auth-label" htmlFor={codeId}>Recovery code</label>
+          <input id={codeId} className="auth-input" type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="XXXXX-XXXXX" value={code} onChange={(e) => setCode(e.target.value)} />
+        </div>
+        <PasswordField label="New password" value={password} onChange={setPassword} autoComplete="new-password" />
+        <PasswordField label="Confirm new password" value={confirm} onChange={setConfirm} autoComplete="new-password" />
+        {error && <ErrorNote message={error} />}
+        <Button type="submit" loading={busy} className="w-full">{busy ? "Changing passwordâ€¦" : "Change password"}</Button>
+        <p className="text-sm text-mute">No recovery codes? Accounts made before codes existed can make them in Settings while signed in. The person who runs your DiskWise can also reset your password.</p>
       </form>
     </AuthLayout>
   );

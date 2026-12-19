@@ -35,7 +35,13 @@ Earlier versions called the app "DiskWise AI" and kept data in a folder with tha
 | macOS | `~/Library/Application Support/DiskWise` |
 | Linux | `~/.local/share/diskwise` |
 
-It holds `diskwise.db` (accounts, datasets, results), `storage\` (uploaded FITS files, processed arrays, models), `secret.key` (signs your logins; keep it private), and `desktop.log`. To back up, copy the folder while the app is closed. To start completely fresh, close the app and delete the folder. Uninstalling means deleting the project folder, the shortcuts and this data folder. `--data-dir PATH` uses another location.
+It holds `diskwise.db` (accounts, datasets, results), `storage\` (uploaded FITS files, processed arrays, models), the sign-in key (signs your logins; see below), `webview\\` (the window's saved cookies), and `desktop.log`. To back up, copy the folder while the app is closed. To start completely fresh, close the app and delete the folder. Uninstalling means deleting the project folder, the shortcuts and this data folder. `--data-dir PATH` uses another location.
+
+**The sign-in key.** On Windows it is saved as `secret.key.dpapi`, encrypted with your own Windows account's key (DPAPI), so it cannot be read by another Windows user, or by copying the folder to another PC. An older plain `secret.key` from a previous version is upgraded to this automatically on the next start, and nobody is signed out. On macOS and Linux the key stays a plain file, `secret.key`, restricted to your user. Things to know:
+
+- If you copy the data folder to another PC or Windows account, everyone is asked to sign in once, because the new account cannot decrypt the old key. Datasets and results are not affected.
+- Software running as the same Windows user can still use DPAPI to read it. It protects against copied folders, other users and stolen backups, not against malware running as you. Turn on BitLocker for protection if the disk is lost or stolen.
+- The database and uploaded files are not encrypted by DiskWise.
 
 ## If something goes wrong
 

@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .deps import get_db
+from . import recovery
 from .models import AuditEvent, AuthSession, User
 from .security import (create_access_token, decode_access_token, hash_password, hash_refresh_token,
                        new_refresh_token, utcnow, verify_password)
@@ -39,6 +40,21 @@ class RegisterIn(BaseModel):
 class ChangePasswordIn(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=12, max_length=128)
+
+
+class PasswordResetIn(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    recovery_code: str = Field(min_length=6, max_length=64)
+    new_password: str = Field(min_length=12, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def valid_email(cls, value: str) -> str:
+        return value.strip().lower()
+
+
+class RecoveryCodesIn(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
 
 
 class LoginIn(BaseModel):
@@ -213,13 +229,15 @@ def register(body: RegisterIn, request: Request, response: Response, db: Session
     db.add(user)
     db.flush()
     _audit(db, user.id, "account.registered")
+    codes = recovery.issue_codes(db, user.id)
     _issue(response, request, db, user)
     try:
         db.commit()
     except IntegrityError:
         db.rollback()
         raise HTTPException(409, "An account with this email already exists")
-    return {"id": user.id, "email": user.email, "role": user.role}
+    # The recovery codes are shown to the researcher once, here. Only their hashes are stored.
+    return {"id": user.id, "email": user.email, "role": user.role, "recovery_codes": codes}
 
 
 @router.post("/login")
@@ -330,3 +348,63 @@ def change_password(body: ChangePasswordIn, request: Request, db: Session = Depe
     db.commit()
     return {"sessions_signed_out": len(others)}
 
+
+@router.post("/password-reset")
+def reset_password(body: PasswordResetIn, request: Request, db: Session = Depends(get_db)):
+    """Set a new password with a one-time recovery code, for a researcher who forgot theirs. Signs every session out.
+    All failures answer the same 400, so the response does not reveal whether an email has an account."""
+    _check_auth_rate_limit(request, limit=5)
+    invalid = HTTPException(400, "The email address or recovery code is not valid")
+    user = db.scalar(select(User).where(User.email == body.email))
+    if not user or not user.is_active:
+        recovery.burn_time()
+        raise invalid
+    now = utcnow()
+    locked_until = user.locked_until
+    if locked_until and locked_until.tzinfo is None:
+        locked_until = locked_until.replace(tzinfo=now.tzinfo)
+    if locked_until and locked_until > now:
+        raise HTTPException(429, "Account temporarily locked. Try again later.")
+    matched = recovery.find_unused(db, user.id, body.recovery_code)
+    if matched is None:
+        user.failed_login_attempts += 1             # shares the sign-in counter, so codes cannot be guessed quickly
+        if user.failed_login_attempts >= 5:
+            user.failed_login_attempts = 0
+            user.locked_until = now + timedelta(minutes=15)
+        _audit(db, user.id, "auth.password_reset_failed")
+        db.commit()
+        raise invalid
+    matched.used_at = now
+    user.password_hash = hash_password(body.new_password)
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    sessions = db.scalars(select(AuthSession).where(AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None))).all()
+    for row in sessions:
+        row.revoked_at = now
+    db.flush()
+    left = recovery.remaining(db, user.id)
+    _audit(db, user.id, "auth.password_reset", {"sessions_signed_out": len(sessions), "recovery_codes_left": left})
+    db.commit()
+    return {"recovery_codes_left": left}
+
+
+@router.get("/recovery-codes")
+def recovery_codes_status(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    generated = recovery.last_generated(db, user.id)
+    return {"remaining": recovery.remaining(db, user.id), "total": recovery.CODE_COUNT, "generated_at": generated}
+
+
+@router.post("/recovery-codes")
+def regenerate_recovery_codes(body: RecoveryCodesIn, request: Request, db: Session = Depends(get_db),
+                              user: User = Depends(get_current_user)):
+    """Make a fresh set of recovery codes (the old ones stop working). Needs the current password.
+    A wrong password answers 403, not 401, so the web app does not mistake it for an expired session."""
+    _check_auth_rate_limit(request, limit=5)
+    if not verify_password(body.password, user.password_hash):
+        _audit(db, user.id, "auth.recovery_codes_failed")
+        db.commit()
+        raise HTTPException(403, "Password is incorrect")
+    codes = recovery.issue_codes(db, user.id)
+    _audit(db, user.id, "auth.recovery_codes_generated")
+    db.commit()
+    return {"recovery_codes": codes}

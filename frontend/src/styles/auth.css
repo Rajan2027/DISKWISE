@@ -47,6 +47,9 @@
 .auth-terms input { margin-top: 0.2rem; }
 .auth-switch { margin: var(--space-5) 0 0; font-size: var(--text-sm); color: rgb(var(--fg-2)); max-width: none; }
 .auth-switch a { color: rgb(var(--accent)); text-underline-offset: 2px; }
+.auth-forgot { margin: calc(var(--space-2) * -1) 0 0; font-size: var(--text-sm); text-align: right; }
+.auth-forgot a { color: rgb(var(--accent)); text-underline-offset: 2px; }
+.auth-submit-link { display: block; padding: var(--space-3) var(--space-4); text-align: center; font-weight: 600; border-radius: var(--radius-control); background: rgb(var(--accent)); color: rgb(var(--bg)); text-decoration: none; }
 
 @media (max-width: 56rem) {
   .workspace-shell.auth-page { grid-template-columns: 1fr; }

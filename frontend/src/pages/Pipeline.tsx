@@ -14,6 +14,7 @@ const inp = "mt-1 block w-full rounded border border-line bg-ink px-2 py-1.5 tex
 const num = `${inp} font-mono`;
 const lab = "block text-sm text-slate-300";
 const TERMINAL = ["completed", "failed", "cancelled"];
+const MIN_CLUSTER_IMAGES = 10;                       // the backend refuses to cluster fewer images than this
 
 /** Starts nothing by itself; shows live status for a job the user launched. */
 /** Queued jobs can always be cancelled; running ones only for kinds that check for a cancel request. */
@@ -96,8 +97,11 @@ export default function Pipeline() {
     if (!x.run || !x.model) throw new Error("Choose a preprocessing run and a model.");
     const j = await api.startExtraction(Number(x.run), Number(x.model)); setJobs((s) => ({ ...s, extract: j.id }));
   });
+  const selectedFeats = feats.data?.find((f) => String(f.id) === c.fe);
+  const tooFewImages = !!selectedFeats && selectedFeats.n_images < MIN_CLUSTER_IMAGES;
   const cluster = () => guard(async () => {
     if (!c.fe) throw new Error("Choose a feature extraction.");
+    if (tooFewImages) throw new Error(`Clustering needs at least ${MIN_CLUSTER_IMAGES} images; this extraction has ${selectedFeats!.n_images}.`);
     const j = await api.startClustering({ feature_extraction_id: Number(c.fe), umap_n_components: Number(c.comps), cluster_space: c.space, seed: Number(c.seed), run_stability: c.stab, selection_method: c.sel,
       ...(c.mcs.trim() ? { min_cluster_size: Number(c.mcs) } : {}), ...(c.ms.trim() ? { min_samples: Number(c.ms) } : {}), ...(c.nn.trim() ? { umap_n_neighbors: Number(c.nn) } : {}) });
     setJobs((s) => ({ ...s, cluster: j.id }));
@@ -227,8 +231,10 @@ export default function Pipeline() {
               </fieldset>
               <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={c.stab} onChange={(e) => setC({ ...c, stab: e.target.checked })} /> Also run seed-stability check (slower)</label>
             </div>
-            <div className="mt-4 flex flex-wrap items-center gap-3"><Button onClick={cluster}>Run clustering</Button>
+            <div className="mt-4 flex flex-wrap items-center gap-3"><Button onClick={cluster} disabled={tooFewImages}>Run clustering</Button>
               <span className="text-sm text-mute">The number of clusters is determined by HDBSCAN, not set by you.</span></div>
+            {tooFewImages && <p role="alert" className="mt-2 text-sm text-warm">This extraction has {selectedFeats!.n_images} images, and clustering needs at least {MIN_CLUSTER_IMAGES}.
+              Add more images to the dataset, then preprocess, train and extract features again.</p>}
             {jobs.cluster && <JobStatus key={jobs.cluster} id={jobs.cluster} onDone={() => undefined} />}
             {jobs.cluster && <p className="mt-2 text-sm">When completed, open the <Link className="text-accent underline underline-offset-2" to="/clusters">Cluster explorer</Link>.</p>}
           </>)}

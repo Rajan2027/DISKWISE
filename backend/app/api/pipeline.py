@@ -217,12 +217,20 @@ def feature_csv(job_id: int, db: Session = Depends(get_db), storage=Depends(get_
 
 
 # ---- clustering ------------------------------------------------------------
+MIN_CLUSTER_IMAGES = 10
+
+
+def _require_enough_images(fe: FeatureExtraction, what: str) -> None:
+    if fe.n_images < MIN_CLUSTER_IMAGES:
+        raise HTTPException(422, f"{what} needs at least {MIN_CLUSTER_IMAGES} images, but this feature extraction has {fe.n_images}. "
+                                 "Add more images to the dataset, then preprocess, train and extract features again.")
+
+
 @router.post("/api/clustering/run", response_model=JobOut, status_code=202)
 def run_clustering(body: ClusterRequest, request: Request, bg: BackgroundTasks, db: Session = Depends(get_db),
                    storage=Depends(get_storage)):
     fe = _need(db, FeatureExtraction, body.feature_extraction_id, "Feature extraction")
-    if fe.n_images < 10:
-        raise HTTPException(422, "At least 10 images are required for clustering")
+    _require_enough_images(fe, "Clustering")
     pre = db.get(PreprocessingRun, fe.preprocessing_run_id)
     job = _job(db, "clustering", dataset_id=pre.dataset_id if pre else None, params=body.model_dump())
     bg.add_task(W.run_clustering_job, request.app.state.session_factory, storage, job.id)
@@ -710,8 +718,7 @@ def record_external_validation(body: ExternalRequest, db: Session = Depends(get_
 def run_sensitivity(body: SensitivityRequest, request: Request, bg: BackgroundTasks, db: Session = Depends(get_db),
                     storage=Depends(get_storage)):
     fe = _need(db, FeatureExtraction, body.feature_extraction_id, "Feature extraction")
-    if fe.n_images < 10:
-        raise HTTPException(422, "At least 10 images are required")
+    _require_enough_images(fe, "The sensitivity check")
     if any(m < 2 or m >= fe.n_images for m in body.min_cluster_sizes):
         raise HTTPException(422, f"min_cluster_size values must be between 2 and {fe.n_images - 1}")
     pre = db.get(PreprocessingRun, fe.preprocessing_run_id)

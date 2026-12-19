@@ -134,3 +134,24 @@ describe("features", () => {
     expect(screen.getByLabelText(/Also run seed-stability check/)).toBeChecked();
   });
 });
+
+describe("clustering needs enough images", () => {
+  it("explains the minimum and blocks Run clustering when the extraction has too few images", async () => {
+    const calls = mockFetch(baseRoutes([], [feat({ id: 7, n_images: 9 })]));
+    const user = userEvent.setup();
+    renderAt(<Pipeline />);
+    await user.selectOptions(await screen.findByLabelText("Feature extraction"), "7");
+    expect(await screen.findByText(/has 9 images, and clustering needs at least 10/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Run clustering" })).toBeDisabled();
+    expect(calls.some((c) => c.url === "/api/clustering/run")).toBe(false);
+  });
+
+  it("allows clustering from 10 images", async () => {
+    mockFetch(baseRoutes([], [feat({ id: 8, n_images: 10 })]));
+    const user = userEvent.setup();
+    renderAt(<Pipeline />);
+    await user.selectOptions(await screen.findByLabelText("Feature extraction"), "8");
+    expect(screen.getByRole("button", { name: "Run clustering" })).toBeEnabled();
+    expect(screen.queryByText(/clustering needs at least 10/)).toBeNull();
+  });
+});

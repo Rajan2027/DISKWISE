@@ -143,6 +143,18 @@ def cluster(c, **kw):
     return r.json()["id"]
 
 
+def test_clustering_with_too_few_images_is_refused_with_a_clear_reason(pipe):
+    extract(pipe)
+    from backend.app.models import FeatureExtraction
+    with pipe.app.state.session_factory() as db:
+        db.query(FeatureExtraction).one().n_images = 9             # one image short of the minimum
+        db.commit()
+    for url in ("/api/clustering/run", "/api/validation/sensitivity"):
+        r = pipe.post(url, json={"feature_extraction_id": 1})
+        assert r.status_code == 422, url
+        assert "at least 10 images" in r.json()["detail"] and "has 9" in r.json()["detail"]      # says what is wrong and the count
+
+
 def test_clustering_results_and_honest_metrics(pipe):
     jid = cluster(pipe, run_stability=True)
     assert pipe.get(f"/api/jobs/{jid}").json()["status"] == "completed"

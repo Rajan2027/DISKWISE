@@ -17,7 +17,8 @@ import Reports from "./pages/Reports";
 import Inference from "./pages/Inference";
 import Preprocessing from "./pages/Preprocessing";
 import Settings from "./pages/Settings";
-import { Login, Register } from "./pages/Auth";
+import { ForgotPassword, Login, Register } from "./pages/Auth";
+import { RecoveryCodesGate } from "./components/RecoveryCodes";
 import Landing from "./pages/Landing";
 import ImmersiveExplorer from "./pages/ImmersiveExplorer";
 import { useAuth } from "./auth/AuthContext";
@@ -40,7 +41,7 @@ const nav = [
 ] as { to: string; label: string; icon: typeof Cpu; end: boolean; group: string; step?: number }[];
 
 export default function App() {
-  const { user, loading, logout } = useAuth();
+  const { user, loading, logout, recoveryCodes, acknowledgeRecoveryCodes } = useAuth();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const { resolved: theme, setPreference } = useTheme();
@@ -53,7 +54,8 @@ export default function App() {
   }, []);
   const loc = useLocation();
   if (loading) return <div className="workspace-loading"><span className="loading-orbit" />Loading secure workspace…</div>;
-  if (!user) return <Routes><Route path="/" element={<Landing />} /><Route path="/immersive" element={<ImmersiveExplorer />} /><Route path="/login" element={<Login />} /><Route path="/register" element={<Register />} /><Route path="*" element={<Landing />} /></Routes>;
+  if (!user) return <Routes><Route path="/" element={<Landing />} /><Route path="/immersive" element={<ImmersiveExplorer />} /><Route path="/login" element={<Login />} /><Route path="/register" element={<Register />} /><Route path="/forgot-password" element={<ForgotPassword />} /><Route path="*" element={<Landing />} /></Routes>;
+  if (recoveryCodes) return <RecoveryCodesGate codes={recoveryCodes} email={user.email} onDone={acknowledgeRecoveryCodes} />;
 
   const activePage = nav.find((item) => item.end ? loc.pathname === item.to : loc.pathname.startsWith(item.to));
   return (

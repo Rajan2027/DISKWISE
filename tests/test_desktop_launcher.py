@@ -2,6 +2,7 @@
 import http.server
 import importlib.util
 import json
+import sys
 import threading
 from pathlib import Path
 
@@ -43,12 +44,105 @@ def test_free_port_is_bindable_and_changes():
     assert all(1024 < p < 65536 for p in ports)
 
 
-def test_secret_is_created_once_reused_and_replaced_when_too_short(tmp_path):
+def test_secret_is_created_once_reused_and_replaced_when_too_short(tmp_path, monkeypatch):
+    monkeypatch.setattr(dd, "USE_DPAPI", False)             # this test covers the plain-text file used off Windows
     first = dd.load_or_create_secret(tmp_path)
     assert len(first) >= 32 and dd.load_or_create_secret(tmp_path) == first      # stable, so logins survive a restart
     (tmp_path / "secret.key").write_text("short")
     regenerated = dd.load_or_create_secret(tmp_path)
     assert len(regenerated) >= 32 and regenerated != first
+
+
+def _fake_dpapi(monkeypatch):
+    """A stand-in for Windows DPAPI, so the key-handling logic is tested on every operating system."""
+    import base64
+    monkeypatch.setattr(dd, "USE_DPAPI", True)
+    monkeypatch.setattr(dd, "_protect", lambda data: b"FAKE:" + base64.b64encode(data[::-1]))
+
+    def unprotect(blob):
+        if not blob.startswith(b"FAKE:"):
+            raise OSError("not protected by this account")
+        return base64.b64decode(blob[5:])[::-1]
+    monkeypatch.setattr(dd, "_unprotect", unprotect)
+
+
+def test_on_windows_the_sign_in_key_is_stored_encrypted_not_as_text(tmp_path, monkeypatch):
+    _fake_dpapi(monkeypatch)
+    value = dd.load_or_create_secret(tmp_path)
+    assert (tmp_path / "secret.key.dpapi").is_file() and not (tmp_path / "secret.key").exists()
+    assert value.encode() not in (tmp_path / "secret.key.dpapi").read_bytes()
+    assert dd.load_or_create_secret(tmp_path) == value                      # stable, so logins survive a restart
+
+
+def test_an_old_plain_text_key_is_upgraded_without_signing_anyone_out(tmp_path, monkeypatch):
+    _fake_dpapi(monkeypatch)
+    old_key = "k" * 48
+    (tmp_path / "secret.key").write_text(old_key)
+    assert dd.load_or_create_secret(tmp_path) == old_key                    # same key, so existing sessions stay valid
+    assert not (tmp_path / "secret.key").exists() and (tmp_path / "secret.key.dpapi").is_file()
+    assert dd.load_or_create_secret(tmp_path) == old_key
+
+
+def test_a_key_that_cannot_be_decrypted_is_replaced_instead_of_crashing(tmp_path, monkeypatch):
+    _fake_dpapi(monkeypatch)
+    (tmp_path / "secret.key.dpapi").write_bytes(b"copied from another PC or account")
+    value = dd.load_or_create_secret(tmp_path)                              # users simply sign in again
+    assert len(value) >= 32 and dd.load_or_create_secret(tmp_path) == value
+
+
+def test_if_protection_fails_the_plain_key_is_kept_so_the_app_still_starts(tmp_path, monkeypatch):
+    _fake_dpapi(monkeypatch)
+    def broken(_data):
+        raise OSError("Windows could not protect the key")
+    monkeypatch.setattr(dd, "_protect", broken)
+    value = dd.load_or_create_secret(tmp_path)
+    assert (tmp_path / "secret.key").read_text() == value and not (tmp_path / "secret.key.dpapi").exists()
+    assert dd.load_or_create_secret(tmp_path) == value
+
+
+def test_dpapi_wrapper_passes_buffers_correctly_and_frees_the_result(monkeypatch):
+    """Runs the real wrapper code against a fake crypt32, so mistakes in the ctypes plumbing show up on any OS."""
+    import ctypes
+    kept, freed = [], []
+
+    def crypt(data_ref, _descr, entropy_ref, _reserved, _prompt, flags, out_ref, encrypt):
+        data, entropy, out = data_ref._obj, entropy_ref._obj, out_ref._obj
+        raw = ctypes.string_at(data.pbData, data.cbData)
+        assert ctypes.string_at(entropy.pbData, entropy.cbData) == dd._DPAPI_ENTROPY and flags == 1
+        result = b"ENC:" + raw[::-1] if encrypt else raw[4:][::-1]
+        buf = ctypes.create_string_buffer(result, len(result))
+        kept.append(buf)
+        out.cbData, out.pbData = len(result), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char))
+        return 1
+
+    class Fn:
+        def __init__(self, call):
+            self.call = call
+
+        def __call__(self, *args):
+            return self.call(*args)
+
+    class FakeDll:
+        def __init__(self, name, use_last_error=False):
+            self.CryptProtectData = Fn(lambda *a: crypt(*a, encrypt=True))
+            self.CryptUnprotectData = Fn(lambda *a: crypt(*a, encrypt=False))
+            self.LocalFree = Fn(lambda pointer: freed.append(pointer))
+
+    monkeypatch.setattr(ctypes, "WinDLL", FakeDll, raising=False)
+    blob = dd._dpapi(b"hello", True)
+    assert blob == b"ENC:olleh" and dd._dpapi(blob, False) == b"hello" and len(freed) == 2
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="needs the real Windows DPAPI")
+def test_real_windows_dpapi_round_trip_and_tamper_detection(tmp_path):
+    blob = dd._protect(b"top secret value")
+    assert b"top secret value" not in blob and dd._unprotect(blob) == b"top secret value"
+    tampered = blob[:-1] + bytes([blob[-1] ^ 1])
+    with pytest.raises(OSError):
+        dd._unprotect(tampered)
+    value = dd.load_or_create_secret(tmp_path)                              # the real thing, end to end
+    assert (tmp_path / "secret.key.dpapi").is_file() and not (tmp_path / "secret.key").exists()
+    assert dd.load_or_create_secret(tmp_path) == value
 
 
 def test_environment_points_the_backend_at_the_user_folder_and_trusts_only_its_own_origin(tmp_path):

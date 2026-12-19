@@ -6,6 +6,7 @@ import { useAuth } from "../auth/AuthContext";
 import { useTheme, type ThemePreference } from "../theme";
 import { setPreferencesCache } from "../preferences";
 import { useConfirm } from "../components/confirm";
+import { RecoveryCodesCard } from "../components/RecoveryCodes";
 import { Button, Callout, Card, ErrorNote, PageHeader, Spinner, TabPanel, Tabs, fmtDate, useAsync } from "../components/ui";
 
 const TABS = [{ id: "appearance", label: "Appearance" }, { id: "defaults", label: "Defaults" }, { id: "security", label: "Password" }, { id: "activity", label: "Sessions & activity" }];
@@ -192,6 +193,7 @@ function Security() {
         <Button type="submit" loading={busy} disabled={!f.current || !f.next || !f.confirm}>Change password</Button>
         <p className="text-sm text-mute">Changing your password signs out every other session. This one stays signed in.</p>
       </form>
+      <RecoveryCodesCard email={user?.email ?? ""} />
     </div>
   );
 }

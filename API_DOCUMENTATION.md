@@ -188,11 +188,14 @@ DiskWise AI uses account-based authentication to protect researcher data.
 
 | Method | Endpoint | Purpose | Access |
 |---|---|---|---|
-| POST | `/api/auth/register` | Create a researcher account. | Public |
+| POST | `/api/auth/register` | Create a researcher account. The response includes `recovery_codes`: 10 one-time codes, shown only here. | Public |
 | POST | `/api/auth/login` | Sign in and issue HttpOnly cookies. | Public |
 | POST | `/api/auth/refresh` | Renew the access cookie and rotate the refresh session. | Refresh cookie |
 | POST | `/api/auth/logout` | Revoke the current refresh session and clear cookies. | Refresh cookie |
 | GET | `/api/auth/me` | Get the currently signed-in account. | Authenticated |
+| POST | `/api/auth/password-reset` | Set a new password with `email`, `recovery_code` and `new_password`. Uses up the code and signs every session out. Every failure answers the same 400. | Public (rate limited) |
+| GET | `/api/auth/recovery-codes` | How many recovery codes are left. | Authenticated |
+| POST | `/api/auth/recovery-codes` | Make a new set of 10 codes (the old set stops working). Body: `{"password": ...}`. | Authenticated |
 | GET | `/api/auth/admin/users` | List researcher accounts. | Administrator |
 | PATCH | `/api/auth/admin/users/{user_id}/status?active=true` | Enable or disable an account. | Administrator |
 
